@@ -1,0 +1,25 @@
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+body{width:820px}.f{margin:0 auto;width:600px}
+.s{border:2px solid #334155;border-radius:8px;padding:8px;text-align:center;font-size:14px;background:#f8fafc}
+.d{border:2px solid #b45309;background:#fffbeb;border-radius:30px;padding:8px;text-align:center;font-size:14px}
+.t{border-radius:30px;background:#1e3a8a;color:#fff;padding:8px;text-align:center;font-weight:600}
+.a{text-align:center;color:#475569;font-size:13px;line-height:18px}
+.side{display:flex;gap:10px;align-items:center}.side>div{flex:1}
+.err{border:2px solid #dc2626;background:#fef2f2;border-radius:8px;padding:6px;font-size:13px;text-align:center;margin:4px 0}
+</style></head><body>
+<h1>Flujo del proceso: rendir y calificar un examen</h1><div class="f">
+<div class="t">Inicio: el estudiante abre la lección de examen</div><div class="a">▼</div>
+<div class="d">¿Está inscrito en el curso y el examen está PUBLICADO?</div>
+<div class="side"><div class="a">Sí ▼</div><div class="err">No → mensaje de acceso denegado (HTTP 403)</div></div>
+<div class="d">¿Le quedan intentos disponibles?</div>
+<div class="side"><div class="a">Sí ▼</div><div class="err">No → aviso de máximo de intentos alcanzado</div></div>
+<div class="s">Se crea IntentoExamen (EN_CURSO; expira_en = inicio + tiempo_limite)</div><div class="a">▼</div>
+<div class="s">El alumno responde; se registran violaciones (cambio de pestaña)</div><div class="a">▼</div>
+<div class="d">¿Entregó dentro del tiempo?</div>
+<div class="side"><div class="a">Sí ▼</div><div class="err">No → entrega automática por tiempo</div></div>
+<div class="s">calcular_resultado(): bucle for por pregunta → if / elif según el tipo → try / except ante datos inválidos</div><div class="a">▼</div>
+<div class="s">calificacion = puntos_obtenidos ÷ total_puntos × 100 (porcentaje, redondeado a 2 decimales)</div><div class="a">▼</div>
+<div class="d">¿calificacion ≥ puntaje_aprobacion del examen?</div><div class="a">&nbsp;</div>
+<div class="side"><div class="s">Sí → aprobado: guarda ResultadoExamen y suma al avance para el certificado</div><div class="s">No → guarda el resultado y muestra retroalimentación</div></div><div class="a">▼</div>
+<div class="t">Fin: el alumno ve su nota y el detalle por pregunta</div>
+</div></body></html>

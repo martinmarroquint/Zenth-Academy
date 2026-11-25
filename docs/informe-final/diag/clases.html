@@ -1,0 +1,69 @@
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+body{width:1200px}
+.uml{border:2px solid #1e293b;border-radius:4px;background:#fff;font-size:12.5px}
+.uml .n{background:#1e3a8a;color:#fff;font-weight:700;text-align:center;padding:5px;font-size:14px}
+.uml .n.abs{background:#475569;font-style:italic}
+.uml .a,.uml .m{padding:5px 8px;border-top:1px solid #1e293b;font-family:Consolas,monospace;line-height:1.45}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:10px}
+.parent{display:flex;justify-content:center}
+.parent .uml{width:220px}
+.inh{text-align:center;font-size:13px;color:#334155;margin:4px 0}
+.sec{border:1.5px dashed #94a3b8;border-radius:10px;padding:10px;margin-top:12px}
+.sec h3{font-size:14px;color:#1e3a8a;margin-bottom:6px}
+.legend{font-size:12.5px;color:#334155;margin-top:10px}
+</style></head><body>
+<h1>Diagrama de clases (principales) — Zenth Academy</h1>
+<div class="sec"><h3>Modelos de dominio — heredan de Base (declarative_base de SQLAlchemy)</h3>
+<div class="parent"><div class="uml"><div class="n abs">Base</div><div class="m">metadata · __tablename__</div></div></div>
+<div class="inh">△ herencia: todas las entidades extienden Base</div>
+<div class="grid">
+<div class="uml"><div class="n">Usuario</div><div class="a">- id: str<br>- email: str<br>- password_hash: str<br>- rol: admin|docente|estudiante<br>- empresa_id: str<br>- activo: bool</div><div class="m">+ __repr__(): str</div></div>
+<div class="uml"><div class="n">Curso</div><div class="a">- id: str<br>- titulo: str<br>- nivel: str<br>- docente_id: str<br>- tipo_bloqueo: TipoBloqueo<br>- modulos: JSON<br>- certificado_nota_minima</div><div class="m">estado: borrador | publicado</div></div>
+<div class="uml"><div class="n">Examen</div><div class="a">- id, codigo: str<br>- tiempo_limite: int<br>- puntaje_aprobacion: float<br>- intentos_permitidos: int<br>- preguntas: list[Pregunta]</div><div class="m">+ total_preguntas «property»</div></div>
+<div class="uml"><div class="n">Pregunta</div><div class="a">- id: str<br>- examen_id: FK<br>- tipo: str<br>- enunciado: str<br>- puntos: float</div><div class="m">Examen 1 ◆── * Pregunta</div></div>
+<div class="uml"><div class="n">IntentoExamen</div><div class="a">- examen_id, usuario_id<br>- iniciado_en / expira_en<br>- estado: EN_CURSO | COMPLETADO<br>  | EXPIRADO | TRAMPA<br>- violaciones: int</div></div>
+<div class="uml"><div class="n">ResultadoExamen</div><div class="a">- examen_id, alumno_id<br>- respuestas: JSON<br>- calificacion: float (0–100 %)<br>- correctas, total_puntos<br>- detalle_respuestas</div></div>
+<div class="uml"><div class="n">Certificado</div><div class="a">- codigo: str (único)<br>- estudiante_id, curso_id<br>- fecha_emision<br>- firma: HMAC-SHA256<br>- estado: emitido</div></div>
+<div class="uml"><div class="n">Alumno</div><div class="a">- nombres, apellidos<br>- dni (único)<br>- grado, grupo_id<br>- usuario_id</div><div class="m">+ nombre_completo «property»<br>+ nombre_corto «property»<br>+ __str__() / __repr__()<br>+ to_dict(): dict</div></div>
+</div></div>
+<div class="row" style="margin-top:4px">
+<div class="sec" style="flex:1"><h3>Esquemas Pydantic (BaseModel)</h3>
+<div class="uml"><div class="n abs">BaseModel</div></div><div class="inh">△</div>
+<div class="uml"><div class="n">AlumnoBase</div><div class="a">nombres, apellidos, dni, email…</div></div>
+<div class="inh">△ AlumnoCreate · AlumnoResponse<br>(heredan y extienden los campos)</div></div>
+<div class="sec" style="flex:1"><h3>Middleware (Starlette)</h3>
+<div class="uml"><div class="n abs">BaseHTTPMiddleware</div><div class="m">+ dispatch(request, call_next)</div></div>
+<div class="inh">△</div>
+<div class="uml"><div class="n">SecurityHeadersMiddleware</div><div class="a">- environment: str</div><div class="m">+ __init__(app, environment) → super()<br>+ dispatch(...) «sobrescrito»</div></div></div>
+<div class="sec" style="flex:1"><h3>Configuración (pydantic-settings)</h3>
+<div class="uml"><div class="n abs">BaseSettings</div></div><div class="inh">△</div>
+<div class="uml"><div class="n">Settings</div><div class="a">- JWT_SECRET_KEY<br>- GOOGLE_CLIENT_ID / SECRET<br>- WEBAUTHN_ORIGINS</div><div class="m">+ google_oauth_habilitado «property»<br>+ webauthn_origins_lista «property»</div></div></div>
+</div>
+<div class="sec"><h3>Servicios de negocio (app/services) — calificación con patrón Strategy y excepciones del dominio</h3>
+<div class="row">
+<div style="flex:1.35">
+<div class="uml"><div class="n abs">«abstract» CalificadorPregunta</div><div class="a">+ calificable: bool</div><div class="m">+ calificar(indice, pregunta, respuesta, mapping) «plantilla»<br># _evaluar(pregunta, respuesta, pts, mapping) «abstract»<br># _proporcional(correctas, total, pts) «static»</div></div>
+<div class="inh">△ cada subclase sobrescribe _evaluar()</div>
+<div class="grid" style="grid-template-columns:repeat(3,1fr);gap:6px;margin-top:2px;align-items:start">
+<div class="uml"><div class="n" style="font-size:12px">CalificadorOpcionMultiple</div></div>
+<div class="uml"><div class="n" style="font-size:12px">CalificadorVerdaderoFalso</div></div>
+<div class="uml"><div class="n" style="font-size:12px">CalificadorRelacionar</div></div>
+<div class="uml"><div class="n" style="font-size:12px">CalificadorCompletar</div></div>
+<div class="uml"><div class="n" style="font-size:12px">CalificadorOrdenamiento</div></div>
+<div class="uml"><div class="n" style="font-size:12px">CalificadorRespuestaCorta</div></div>
+<div class="uml"><div class="n" style="font-size:12px">CalificadorNoCalificable</div></div>
+<div class="uml"><div class="n" style="font-size:12px">CalificadorSinRegla</div></div>
+<div class="uml"><div class="n" style="font-size:12px">FabricaCalificadores</div><div class="m" style="font-size:11px">+ obtener(tipo) «classmethod»</div></div>
+</div></div>
+<div style="flex:1">
+<div class="uml"><div class="n">CalculadoraNotas</div><div class="a">- __total_puntos<br>- __puntos_obtenidos<br>- __correctas<br>- __detalle: list[ResultadoPregunta]</div><div class="m">+ registrar(ResultadoPregunta) «sobrecarga»<br>+ registrar(list) «sobrecarga»<br>+ calificacion «property»<br>+ aprobado(puntaje): bool<br>+ __add__ · __lt__ · __eq__ · __len__ · __str__<br>+ a_dict(): dict</div></div>
+<div class="inh">usa ▼ 1 ── * ResultadoPregunta</div>
+</div>
+<div style="flex:1">
+<div class="uml"><div class="n abs">HTTPException</div></div><div class="inh">△</div>
+<div class="uml"><div class="n">ZenthError</div><div class="a">codigo_http · mensaje_defecto</div><div class="m">+ __init__(mensaje) → super()<br>+ mensaje «property» · __str__()</div></div>
+<div class="inh">△ RecursoNoEncontradoError (404) → Examen/GrupoNoEncontradoError<br>△ AccesoDenegadoError (403) · LoginBloqueadoError (429)<br>△ ReglaExamenError (400) → IntentosAgotadosError, PlazoExpiradoError</div>
+</div>
+</div></div>
+<div class="legend">Relaciones: Curso 1 ── * Examen (vinculado por lección) · Examen 1 ◆── * Pregunta · Examen 1 ── * IntentoExamen / ResultadoExamen · Usuario 1 ── * Certificado · Curso 1 ── * Certificado</div>
+</body></html>

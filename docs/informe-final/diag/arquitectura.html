@@ -1,0 +1,17 @@
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+.layer{border-radius:12px;padding:12px 14px;margin-bottom:6px}
+.l1{background:#ecfeff;border:2px solid #0891b2}.l2{background:#eef2ff;border:2px solid #4f46e5}.l3{background:#f0fdf4;border:2px solid #16a34a}
+.layer h2{font-size:16px;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{background:#fff;border:1px solid #94a3b8;border-radius:6px;padding:4px 8px;font-size:13px}
+.conn{text-align:center;font-size:13px;color:#334155;margin:2px 0 6px}
+</style></head><body>
+<h1>Arquitectura en capas de Zenth Academy</h1>
+<div class="layer l1"><h2>Capa de presentación — Frontend (React 19 + Vite + Tailwind CSS)</h2>
+<div class="chips"><span class="chip">pages/ (pantallas por rol)</span><span class="chip">components/ (UI por módulo)</span><span class="chip">services/ (clientes de la API)</span><span class="chip">context/ (sesión del usuario)</span><span class="chip">App.jsx (rutas y guards por rol)</span></div></div>
+<div class="conn">▼ HTTP / JSON · Authorization: Bearer &lt;JWT&gt; ▲</div>
+<div class="layer l2"><h2>Capa de negocio — Backend (FastAPI · Python)</h2>
+<div class="chips"><span class="chip">api/ — routers: auth, cursos, examenes, certificados, alumnos, comunidad, materiales…</span><span class="chip">schemas/ — validación con Pydantic</span><span class="chip">core/ — JWT, guards de rol, rate limit, firma HMAC</span><span class="chip">middleware de cabeceras de seguridad</span><span class="chip">config.py — Settings</span></div></div>
+<div class="conn">▼ SQLAlchemy ORM (Session) ▲</div>
+<div class="layer l3"><h2>Capa de datos</h2>
+<div class="chips"><span class="chip">models/ — Usuario, Curso, Examen, Pregunta, ResultadoExamen, Certificado, Alumno…</span><span class="chip">PostgreSQL (Supabase) en producción</span><span class="chip">SQLite en pruebas</span><span class="chip">uploads/ · S3 (archivos)</span></div></div>
+</body></html>

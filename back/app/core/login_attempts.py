@@ -5,7 +5,7 @@ import time
 import threading
 from collections import defaultdict
 from typing import Optional
-from fastapi import HTTPException, status
+from app.services.excepciones import LoginBloqueadoError
 import logging
 
 logger = logging.getLogger(__name__)
@@ -142,14 +142,11 @@ def check_login_allowed(identifier: str):
         identifier: Email o IP del usuario
     
     Raises:
-        HTTPException 429 si está bloqueado
+        LoginBloqueadoError (HTTP 429) si está bloqueado
     """
     status_check = is_blocked(identifier)
     if status_check["blocked"]:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=status_check["message"]
-        )
+        raise LoginBloqueadoError(status_check["message"])
 
 
 def clear_lockout(identifier: str):

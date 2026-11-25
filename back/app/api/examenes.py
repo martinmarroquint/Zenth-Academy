@@ -9,13 +9,20 @@ import uuid
 import secrets
 import hashlib
 import random
-import traceback
 import logging
 from datetime import datetime, timezone, timedelta
 
 logger = logging.getLogger(__name__)
 
 from app.database import get_db
+from app.services.calificacion import calificar_examen
+from app.services.excepciones import (
+    AccesoDenegadoError,
+    ExamenNoEncontradoError,
+    GrupoNoEncontradoError,
+    IntentosAgotadosError,
+    PlazoExpiradoError,
+)
 from app.core.ratelimit import rate_limit
 from app.core.dependencies import (
     get_current_active_user,
@@ -566,142 +573,10 @@ def calcular_resultado(examen, respuestas_alumno, preguntas_con_mapping=None):
         except (TypeError, ValueError):
             continue
     
-    total_puntos = 0
-    puntos_obtenidos = 0
-    correctas_reales = 0
-    detalle_preguntas = []
-    
-    for i, pregunta in enumerate(preguntas):
-        respuesta = respuestas_alumno.get(str(i))
-        pts = pregunta.puntos if pregunta.puntos is not None else 0
-        
-        # ✅ Ensayo y encuestas NO contribuyen al denominador (no se califican).
-        if pregunta.tipo in ('ensayo', 'likert', 'estrellas', 'escala_numerica'):
-            detalle_preguntas.append({
-                "indice": i,
-                "tipo": pregunta.tipo,
-                "puntos": 0,
-                "puntos_obtenidos": 0,
-                "correcta": None
-            })
-            continue
-        
-        total_puntos += pts
-        pregunta_correcta = False
-        puntos_pregunta = 0
-        
-        try:
-            if pregunta.tipo == 'opcion_multiple':
-                # ✅ FIX: Validación de tipo con try/except
-                if respuesta is not None and pregunta.respuesta_correcta is not None:
-                    if int(respuesta) == int(pregunta.respuesta_correcta):
-                        puntos_pregunta = pts
-                        pregunta_correcta = True
-                        
-            elif pregunta.tipo == 'verdadero_falso':
-                if isinstance(respuesta, list) and pregunta.afirmaciones and len(pregunta.afirmaciones) > 0:
-                    correctas = sum(1 for j, af in enumerate(pregunta.afirmaciones) 
-                        if j < len(respuesta) and respuesta[j] == af.get('esVerdadero', False))
-                    proporcion = correctas / len(pregunta.afirmaciones)
-                    puntos_pregunta = round(proporcion * pts, 2)
-                    pregunta_correcta = (correctas == len(pregunta.afirmaciones))
-                    
-            elif pregunta.tipo == 'relacionar':
-                if isinstance(respuesta, dict) and pregunta.columna_a:
-                    col_a = [a for a in pregunta.columna_a if a and a.strip()]
-                    total_pares = len(col_a)
-                    if total_pares > 0:
-                        # ✅ SEGURIDAD: si hay mapping de shuffle, des-shuffle la respuesta.
-                        mapping = mappings.get(i, {})
-                        orden_b = mapping.get('_orden_columna_b')
-                        respuesta_des = respuesta
-                        if orden_b and isinstance(orden_b, list):
-                            respuesta_des = {}
-                            for k, v in respuesta.items():
-                                if isinstance(v, int) and 0 <= v < len(orden_b):
-                                    respuesta_des[k] = orden_b[v]
-                                else:
-                                    respuesta_des[k] = v
-                        correctas = sum(1 for j in range(total_pares)
-                            if str(j) in respuesta_des and respuesta_des[str(j)] == j)
-                        proporcion = correctas / total_pares
-                        puntos_pregunta = round(proporcion * pts, 2)
-                        pregunta_correcta = (correctas == total_pares)
-                        
-            elif pregunta.tipo == 'completar':
-                if pregunta.frases and isinstance(respuesta, list):
-                    espacios = []
-                    for frase in pregunta.frases:
-                        for seg in (frase.get('segmentos') or []):
-                            if seg.get('tipo') == 'espacio':
-                                # ✅ FIX: `respuesta` puede ser None (Optional[str] en el schema).
-                                # Antes `esp.lower()` lanzaba AttributeError y abortaba TODO el examen.
-                                espacios.append(seg.get('respuesta') or '')
-                    if espacios:
-                        correctas = sum(1 for j, esp in enumerate(espacios)
-                            if j < len(respuesta) and str(respuesta[j] or '').lower().strip() == str(esp or '').lower().strip())
-                        proporcion = correctas / len(espacios)
-                        puntos_pregunta = round(proporcion * pts, 2)
-                        pregunta_correcta = (correctas == len(espacios))
-                        
-            elif pregunta.tipo == 'ordenamiento':
-                if isinstance(respuesta, list) and pregunta.elementos:
-                    elementos = [e for e in pregunta.elementos if e and str(e).strip()]
-                    total_elem = len(elementos)
-                    if total_elem > 0:
-                        # ✅ SEGURIDAD: si hay mapping de shuffle, des-shuffle la respuesta.
-                        mapping = mappings.get(i, {})
-                        orden_el = mapping.get('_orden_elementos')
-                        respuesta_des = respuesta
-                        if orden_el and isinstance(orden_el, list) and len(respuesta) == len(orden_el):
-                            respuesta_des = [0] * len(orden_el)
-                            for pos_shuffled, valor in enumerate(respuesta):
-                                if pos_shuffled < len(orden_el):
-                                    respuesta_des[orden_el[pos_shuffled]] = valor
-                        correctas = sum(1 for j in range(total_elem)
-                            if j < len(respuesta_des) and respuesta_des[j] == j + 1)
-                        proporcion = correctas / total_elem
-                        puntos_pregunta = round(proporcion * pts, 2)
-                        pregunta_correcta = (correctas == total_elem)
-                        
-            elif pregunta.tipo == 'respuesta_corta':
-                respuestas_aceptadas = [pregunta.respuesta_corta or '']
-                if pregunta.respuestas_alternativas:
-                    respuestas_aceptadas.extend(pregunta.respuestas_alternativas)
-                respuestas_validas = [str(r).lower().strip() for r in respuestas_aceptadas if r and str(r).strip()]
-                if respuestas_validas and str(respuesta or '').lower().strip() in respuestas_validas:
-                    puntos_pregunta = pts
-                    pregunta_correcta = True
-                    
-        except (ValueError, TypeError, KeyError, AttributeError):
-            # ✅ FIX: Si hay error de tipo/clave, la pregunta se evalúa como 0 puntos
-            # pero SÍ cuenta en el denominador (el estudiante intentó responder)
-            logger.warning(f"Error evaluando pregunta {i} tipo {pregunta.tipo}: {traceback.format_exc()}")
-            puntos_pregunta = 0
-            pregunta_correcta = False
-        
-        puntos_obtenidos += puntos_pregunta
-        if pregunta_correcta:
-            correctas_reales += 1
-            
-        detalle_preguntas.append({
-            "indice": i,
-            "tipo": pregunta.tipo,
-            "puntos": pts,
-            "puntos_obtenidos": round(puntos_pregunta, 2),
-            "correcta": pregunta_correcta
-        })
-    
-    calificacion = round((puntos_obtenidos / total_puntos * 100), 2) if total_puntos > 0 else 0
-    
-    return {
-        "total_puntos": round(total_puntos, 2),
-        "puntos_obtenidos": round(puntos_obtenidos, 2),
-        "correctas": correctas_reales,
-        "total_preguntas": len(preguntas),
-        "calificacion": calificacion,
-        "detalle_preguntas": detalle_preguntas
-    }
+    # La regla de cada tipo de pregunta vive en su propia clase
+    # (app/services/calificacion.py, patrón Strategy).
+    calculadora = calificar_examen(preguntas, respuestas_alumno, mappings)
+    return calculadora.a_dict(total_preguntas=len(preguntas))
 
 
 # =============================================
@@ -785,7 +660,7 @@ def obtener_grupo(
 ):
     grupo = db.query(Grupo).filter(Grupo.id == grupo_id).first()
     if not grupo:
-        raise HTTPException(status_code=404, detail="Grupo no encontrado")
+        raise GrupoNoEncontradoError()
     # ✅ SEGURIDAD (MEDIA 9): el detalle expone padrón/asistencias/recursos.
     _verificar_ownership_grupo(grupo, current_user)
     return grupo
@@ -800,7 +675,7 @@ def actualizar_grupo(
 ):
     grupo = db.query(Grupo).filter(Grupo.id == grupo_id).first()
     if not grupo:
-        raise HTTPException(status_code=404, detail="Grupo no encontrado")
+        raise GrupoNoEncontradoError()
     # ✅ SEGURIDAD: verificar ownership
     _verificar_ownership_grupo(grupo, current_user)
     
@@ -829,7 +704,7 @@ def eliminar_grupo(
 ):
     grupo = db.query(Grupo).filter(Grupo.id == grupo_id).first()
     if not grupo:
-        raise HTTPException(status_code=404, detail="Grupo no encontrado")
+        raise GrupoNoEncontradoError()
     # ✅ SEGURIDAD: verificar ownership
     _verificar_ownership_grupo(grupo, current_user)
     db.delete(grupo)
@@ -846,7 +721,7 @@ def guardar_asistencia(
 ):
     grupo = db.query(Grupo).filter(Grupo.id == grupo_id).first()
     if not grupo:
-        raise HTTPException(status_code=404, detail="Grupo no encontrado")
+        raise GrupoNoEncontradoError()
     # ✅ SEGURIDAD (MEDIA 8): verificar ownership
     _verificar_ownership_grupo(grupo, current_user)
 
@@ -943,7 +818,7 @@ def agregar_recurso_grupo(
 ):
     grupo = db.query(Grupo).filter(Grupo.id == grupo_id).first()
     if not grupo:
-        raise HTTPException(status_code=404, detail="Grupo no encontrado")
+        raise GrupoNoEncontradoError()
     # ✅ SEGURIDAD (MEDIA 8): verificar ownership
     _verificar_ownership_grupo(grupo, current_user)
 
@@ -976,7 +851,7 @@ def listar_recursos_grupo(
 ):
     grupo = db.query(Grupo).filter(Grupo.id == grupo_id).first()
     if not grupo:
-        raise HTTPException(status_code=404, detail="Grupo no encontrado")
+        raise GrupoNoEncontradoError()
     # ✅ SEGURIDAD (MEDIA 7): solo el dueño del grupo (o admin) ve sus recursos;
     # antes cualquier autenticado los enumeraba con su URL pública (token).
     _verificar_ownership_grupo(grupo, current_user)
@@ -997,7 +872,7 @@ def eliminar_recurso_grupo(
     # ownership: cualquier docente podía borrar recursos de otros grupos.
     grupo = db.query(Grupo).filter(Grupo.id == grupo_id).first()
     if not grupo:
-        raise HTTPException(status_code=404, detail="Grupo no encontrado")
+        raise GrupoNoEncontradoError()
     _verificar_ownership_grupo(grupo, current_user)
     material = db.query(MaterialCompartido).filter(
         MaterialCompartido.id == recurso_id,
@@ -1110,7 +985,7 @@ def vincular_grupo_carpeta(
         raise HTTPException(status_code=400, detail="session_id y grupo_id requeridos")
     grupo = db.query(Grupo).filter(Grupo.id == grupo_id).first()
     if not grupo:
-        raise HTTPException(status_code=404, detail="Grupo no encontrado")
+        raise GrupoNoEncontradoError()
     # ✅ SEGURIDAD (MEDIA 8): verificar ownership
     _verificar_ownership_grupo(grupo, current_user)
     db.query(Grupo).filter(Grupo.session_activo == session_id).update({"session_activo": None})
@@ -1185,7 +1060,7 @@ def compartir_con_alumnos(
 ):
     grupo = db.query(Grupo).filter(Grupo.id == data.grupo_id).first()
     if not grupo:
-        raise HTTPException(status_code=404, detail="Grupo no encontrado")
+        raise GrupoNoEncontradoError()
     # ✅ SEGURIDAD (MEDIA 8): verificar ownership
     _verificar_ownership_grupo(grupo, current_user)
     alumnos = _alumnos_por_ids(db, data.alumnos_ids)
@@ -1288,7 +1163,7 @@ def obtener_alumnos_por_grupo(
 ):
     grupo = db.query(Grupo).filter(Grupo.id == grupo_id).first()
     if not grupo:
-        raise HTTPException(status_code=404, detail="Grupo no encontrado")
+        raise GrupoNoEncontradoError()
     # ✅ SEGURIDAD (MEDIA 9): el padrón del grupo es solo del dueño.
     _verificar_ownership_grupo(grupo, current_user)
     alumnos_ids = [a.get('id') for a in grupo.alumnos if a.get('id')]
@@ -1717,7 +1592,7 @@ def iniciar_intento(
     """
     examen = db.query(Examen).filter(Examen.id == examen_id).first()
     if not examen:
-        raise HTTPException(status_code=404, detail="Examen no encontrado")
+        raise ExamenNoEncontradoError()
 
     usados = db.query(ResultadoExamen).filter(
         ResultadoExamen.examen_id == examen_id,
@@ -1744,9 +1619,9 @@ def iniciar_intento(
             db, examen, str(current_user.id)
         )
         if not permitido:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=motivo)
+            raise AccesoDenegadoError(motivo)
         if examen.intentos_permitidos and examen.intentos_permitidos > 0 and usados >= examen.intentos_permitidos:
-            raise HTTPException(status_code=400, detail="Límite de intentos alcanzado")
+            raise IntentosAgotadosError()
 
     intento = _crear_o_reanudar_intento(
         db, examen, usuario_id=str(current_user.id), es_publico=False,
@@ -1763,7 +1638,7 @@ def guardar_resultado(
 ):
     examen = db.query(Examen).filter(Examen.id == data.examen_id).first()
     if not examen:
-        raise HTTPException(status_code=404, detail="Examen no encontrado")
+        raise ExamenNoEncontradoError()
 
     # ✅ SEGURIDAD (BAJA 13): el registro MANUAL (sin intento emitido por el
     # servidor) de un docente solo aplica a SUS exámenes (admin: cualquiera).
@@ -1804,7 +1679,7 @@ def guardar_resultado(
     if current_user.rol == 'estudiante':
         permitido, motivo = _estudiante_puede_rendir_examen(db, examen, alumno_id_final)
         if not permitido:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=motivo)
+            raise AccesoDenegadoError(motivo)
     
     # ✅ CORREGIDO: Verificar ventana de fechas
     config = examen.configuracion or {}
@@ -1820,7 +1695,7 @@ def guardar_resultado(
         try:
             fecha_fin = datetime.fromisoformat(config['fecha_fin'].replace('Z', '+00:00'))
             if ahora > fecha_fin:
-                raise HTTPException(status_code=400, detail="El plazo para entregar el examen ha expirado")
+                raise PlazoExpiradoError()
         except (ValueError, AttributeError):
             pass
     
@@ -1831,7 +1706,7 @@ def guardar_resultado(
             ResultadoExamen.alumno_id == alumno_id_final
         ).count()
         if intentos_actuales >= examen.intentos_permitidos:
-            raise HTTPException(status_code=400, detail="Límite de intentos alcanzado")
+            raise IntentosAgotadosError()
     
     # ✅ AUTORIDAD DE TIEMPO: el servidor calcula el tiempo a partir del intento.
     # Los estudiantes DEBEN entregar con un intento iniciado en el servidor.
@@ -2480,7 +2355,7 @@ def actualizar_examen(
 ):
     examen = db.query(Examen).filter(Examen.id == examen_id).first()
     if not examen:
-        raise HTTPException(status_code=404, detail="Examen no encontrado")
+        raise ExamenNoEncontradoError()
     # ✅ SEGURIDAD: verificar ownership
     _verificar_ownership_examen(db, examen, current_user)
     # Asignar dueño si es legacy sin dueño
@@ -2537,7 +2412,7 @@ def eliminar_examen(
 ):
     examen = db.query(Examen).filter(Examen.id == examen_id).first()
     if not examen:
-        raise HTTPException(status_code=404, detail="Examen no encontrado")
+        raise ExamenNoEncontradoError()
     # ✅ SEGURIDAD: verificar ownership
     _verificar_ownership_examen(db, examen, current_user)
     db.delete(examen)
@@ -2554,7 +2429,7 @@ def cambiar_estado_examen(
 ):
     examen = db.query(Examen).filter(Examen.id == examen_id).first()
     if not examen:
-        raise HTTPException(status_code=404, detail="Examen no encontrado")
+        raise ExamenNoEncontradoError()
     # ✅ SEGURIDAD: verificar ownership
     _verificar_ownership_examen(db, examen, current_user)
     examen.estado = estado
@@ -2587,7 +2462,7 @@ def obtener_examen_publico(
         Examen.estado == 'PUBLICADO'
     ).first()
     if not examen:
-        raise HTTPException(status_code=404, detail="Examen no encontrado")
+        raise ExamenNoEncontradoError()
     config = examen.configuracion or {}
     if not config.get('acceso_publico', False):
         raise HTTPException(status_code=403, detail="Este examen no tiene acceso publico habilitado")
@@ -2612,7 +2487,7 @@ def verificar_password_examen_publico(
         Examen.estado == 'PUBLICADO'
     ).first()
     if not examen:
-        raise HTTPException(status_code=404, detail="Examen no encontrado")
+        raise ExamenNoEncontradoError()
     config = examen.configuracion or {}
     password_correcto = config.get('password_examen')
     if password_correcto and data.password != password_correcto:
@@ -2638,7 +2513,7 @@ def iniciar_intento_publico(
         Examen.estado == 'PUBLICADO'
     ).first()
     if not examen:
-        raise HTTPException(status_code=404, detail="Examen no encontrado")
+        raise ExamenNoEncontradoError()
     config = examen.configuracion or {}
     if not config.get('acceso_publico', False):
         raise HTTPException(status_code=403, detail="Este examen no tiene acceso publico habilitado")
@@ -2665,7 +2540,7 @@ def guardar_resultado_publico(
         Examen.estado == 'PUBLICADO'
     ).first()
     if not examen:
-        raise HTTPException(status_code=404, detail="Examen no encontrado")
+        raise ExamenNoEncontradoError()
 
     config = examen.configuracion or {}
     if not config.get('acceso_publico', False):
@@ -2733,7 +2608,7 @@ def guardar_resultado_publico(
             ResultadoExamen.alumno_nombre == alumno_nombre,
         ).count()
         if intentos_previos >= examen.intentos_permitidos:
-            raise HTTPException(status_code=400, detail="Límite de intentos alcanzado")
+            raise IntentosAgotadosError()
 
     estado_final = 'TRAMPA' if (data.violaciones or 0) >= config.get('limite_violaciones', 3) else 'COMPLETADO'
     if estado_final == 'TRAMPA':
@@ -2803,7 +2678,7 @@ def obtener_examen(
 ):
     examen = db.query(Examen).filter(Examen.id == examen_id).first()
     if not examen:
-        raise HTTPException(status_code=404, detail="Examen no encontrado")
+        raise ExamenNoEncontradoError()
 
     es_docente_o_admin = current_user.rol in ('admin', 'docente')
 

@@ -1,14 +1,14 @@
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#fff;font-family:"Segoe UI",Arial,sans-serif;color:#0f172a;padding:28px;width:1000px}
-h1{font-size:22px;text-align:center;margin-bottom:18px;color:#1e3a8a}
+h1{font-size:22px;text-align:center;margin-bottom:18px;color:#115e59}
 .row{display:flex;gap:18px;align-items:stretch}
 .col{flex:1;border-radius:12px;padding:16px}
 .asis{background:#fef2f2;border:2px solid #dc2626}
-.tobe{background:#eff6ff;border:2px solid #2563eb}
+.tobe{background:#f0fdfa;border:2px solid #0d9488}
 .col h2{font-size:18px;margin-bottom:10px;text-align:center}
-.asis h2{color:#b91c1c}.tobe h2{color:#1d4ed8}
+.asis h2{color:#b91c1c}.tobe h2{color:#0f766e}
 .step{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin:0 0 6px;font-size:14px}
 .arrow{text-align:center;color:#64748b;font-size:14px;line-height:12px;margin:-2px 0 4px}
 .prob{color:#b91c1c;font-size:12.5px;margin-top:2px}
 .ok{color:#15803d;font-size:12.5px;margin-top:2px}
-.mid{display:flex;align-items:center;font-size:40px;color:#1e3a8a;font-weight:700}
+.mid{display:flex;align-items:center;font-size:40px;color:#115e59;font-weight:700}

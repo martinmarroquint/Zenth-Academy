@@ -406,53 +406,70 @@ def construir(h):
 
     A(h2("2.2 Pantalla (imágenes) de la solución"))
     A(P("La tabla siguiente presenta las pantallas principales de la aplicación y, a continuación, su captura "
-        "en ejecución."))
-    # (código, pantalla, ruta, rol, descripción detallada)
+        "en ejecución con una descripción de lo que muestra."))
+    # (código, pantalla, ruta, rol, captura, descripción)
     pantallas = [
-        ("P01", "Inicio e inicio de sesión", "/", "Visitante",
-         "Presenta la plataforma y la tarjeta «Iniciar sesión» con correo y contraseña, el botón de Google "
-         "(«o continúa con») y el enlace «Regístrate»."),
-        ("P02", "Registro", "/registro", "Visitante",
+        ("P01", "Inicio de sesión", "/", "Visitante", "P01_inicio",
+         "Tarjeta «Iniciar sesión» con correo y contraseña, ingreso con Google o con huella / Face ID (llave de "
+         "acceso) y enlace «Regístrate». A la izquierda, el QR de «Compartir en clase» para vincular la pantalla "
+         "del aula sin escribir contraseña. Al pie, los enlaces a los tres manuales."),
+        ("P02", "Registro", "/registro", "Visitante", "P02_registro",
          "Formulario «Crear cuenta»: nombres, apellidos, correo, contraseña (mínimo 6 caracteres), teléfono e "
-         "institución opcionales. Al terminar muestra «¡Registro exitoso!» y abre el panel."),
-        ("P03", "Panel del docente", "/docente", "Docente",
-         "Menú lateral con Panel, Cursos, Materiales, Herramientas, Comunidad y Configuración; el dashboard "
-         "resume mis cursos, estudiantes, solicitudes pendientes y certificados emitidos."),
-        ("P04", "Editor de curso", "/docente/cursos", "Docente",
-         "Título y descripción, tarjeta «Configuración del curso» (categoría, nivel, pago, certificado y nota "
-         "mínima, bloqueo), imagen de portada y «Contenido del Curso» con módulos, lecciones y bloques."),
-        ("P05", "Creador de examen", "/docente/examenes", "Docente",
-         "Título, configuración rápida (tiempo, porcentaje de aprobación, intentos, puntos, fechas), «Seguridad "
-         "y restricciones» y la lista de preguntas con su tipo, respuesta correcta y puntos."),
-        ("P06", "Mis cursos y catálogo", "/estudiante/cursos", "Estudiante",
-         "Tarjetas Inscritos, En curso, Completados y Certificados; arriba los cursos inscritos con su barra de "
-         "progreso y abajo el «Catálogo de Cursos» con búsqueda y filtros."),
-        ("P07", "Curso del estudiante", "/estudiante/cursos/:id", "Estudiante",
-         "Ficha del curso con su progreso y las pestañas Contenido, Foro y Calificaciones; los módulos muestran "
-         "candados en las lecciones bloqueadas."),
-        ("P08", "Examen en curso", "lección de examen", "Estudiante",
-         "Número de pregunta, tiempo restante, panel de navegación, preguntas marcadas para revisión y la "
-         "ventana «Confirmar Entrega» con el resumen de respondidas y sin responder."),
-        ("P09", "Resultado y calificaciones", "pestaña Calificaciones", "Estudiante",
-         "Nota obtenida con el detalle por pregunta; actividades con nota, promedio general, aprobadas e intentos."),
-        ("P10", "Mis certificados", "/estudiante/certificados", "Estudiante",
-         "Lista de certificados con curso, fecha y estado; botón «Ver» y descarga en PDF con el código CERT-XXXXXXXX."),
-        ("P11", "Validación de certificado", "/validar/:codigo", "Visitante",
-         "Campo «Código del certificado»; si es válido muestra estudiante, curso, docente, fecha de emisión, estado "
-         "y la marca «Firmado digitalmente»."),
-        ("P12", "Compartir en clase", "/compartir/:codigo", "Docente",
-         "Pantalla del aula con el QR de vinculación y el código de la sala; tras vincularse, muestra el material "
-         "que el docente elige desde su celular."),
-        ("P13", "Solicitudes de docente", "/admin/solicitudes-docente", "Administrador",
-         "Bandeja de postulaciones con especialidad, experiencia y motivación; acciones aprobar, rechazar o en revisión."),
+         "institución opcionales, con el enlace para solicitar acceso como docente."),
+        ("P03", "Panel del docente", "/docente", "Docente", "P03_panel_docente",
+         "Menú lateral por secciones (Panel, Cursos, Materiales, Herramientas, Comunidad, Configuración) y "
+         "dashboard con indicadores: cursos, estudiantes, solicitudes y certificados emitidos; estudiantes por "
+         "curso, estado de exámenes y progreso promedio."),
+        ("P04", "Gestión del curso", "/docente/cursos", "Docente", "P04_gestion_curso",
+         "Ficha del curso con sus datos y estado (PUBLICADO), y las pestañas Contenido, Foro, Estudiantes, "
+         "Solicitudes, Certificados y Configuración; el contenido se organiza en módulos y lecciones numeradas."),
+        ("P05", "Seguimiento de estudiantes", "pestaña Estudiantes", "Docente", "P04b_estudiantes_curso",
+         "Totales de inscritos, completados, en progreso y promedio; filtros por estado, ordenamiento, buscador y "
+         "botón «Exportar CSV». Cada alumno muestra su porcentaje de avance y sus lecciones completadas."),
+        ("P06", "Preguntas de un examen", "/docente/examenes", "Docente", "P05_preguntas_examen",
+         "Vista de las preguntas de un examen publicado: tiempo límite, porcentaje de aprobación, tipo y puntaje de "
+         "cada pregunta, con sus alternativas."),
+        ("P07", "Mis cursos y catálogo", "/estudiante/cursos", "Estudiante", "P06_mis_cursos",
+         "Saludo y tarjetas Inscritos, En curso, Completados y Certificados; arriba los cursos inscritos con su "
+         "barra de progreso y abajo el «Catálogo de Cursos» con búsqueda y filtros."),
+        ("P08", "Curso del estudiante", "/estudiante/cursos/:id", "Estudiante", "P07_curso_estudiante",
+         "Ficha del curso con el aviso de acceso completo, la barra de progreso (100 %), la tarjeta «Curso "
+         "completado» con el código del certificado y el contenido por módulos con cada lección completada."),
+        ("P09", "Lección de examen", "lección de tipo examen", "Estudiante", "P08a_leccion_examen",
+         "Tarjeta del examen con tiempo (15 min), número de preguntas, mínimo de aprobación (60 %) e intentos "
+         "disponibles; botón «Comenzar examen» y comentarios de la lección."),
+        ("P10", "Examen en curso", "lección de tipo examen", "Estudiante", "P08_examen_en_curso",
+         "Pregunta actual con sus alternativas, temporizador con el tiempo restante y panel de navegación con las "
+         "preguntas respondidas, marcadas y sin responder; botón «Finalizar Examen»."),
+        ("P11", "Calificaciones", "pestaña Calificaciones", "Estudiante", "P09_calificaciones",
+         "Resumen con actividades con nota, promedio general, evaluaciones aprobadas y progreso; debajo, la nota "
+         "de cada evaluación con su módulo, intentos y estado «Aprobado»."),
+        ("P12", "Certificado", "/estudiante/certificados", "Estudiante", "P10_certificado",
+         "Certificado de finalización con el nombre de la alumna, el curso, la fecha y un código QR de "
+         "verificación; acciones Descargar (PDF), Imprimir, Compartir y Verificar en línea."),
+        ("P13", "Validación de certificado", "/validar/:codigo", "Visitante", "P11_validar_certificado",
+         "Resultado «Certificado Válido» con estudiante, curso, docente, fecha de emisión, estado y la marca "
+         "«Firmado digitalmente», sin necesidad de iniciar sesión."),
+        ("P14", "Compartir en clase", "/compartir/:codigo", "Docente", "P12_compartir_en_clase",
+         "Pantalla del aula con el QR de vinculación, el código de la sala y su tiempo de validez; queda "
+         "«Esperando vinculación» hasta que el docente escanea el QR con su celular."),
+        ("P15", "Panel del administrador", "/admin", "Administrador", "P13a_panel_admin",
+         "Panel de Administración con pestañas Resumen, Usuarios, Cursos, Pagos, Cupones y Configuración, e "
+         "indicadores globales de usuarios, cursos, exámenes, promedios y certificados."),
+        ("P16", "Solicitudes de docente", "/admin/solicitudes-docente", "Administrador", "P13_solicitudes_docente",
+         "Bandeja de postulaciones filtrable por estado (Pendientes, En revisión, Aprobados, Rechazados); cada "
+         "solicitud muestra el nombre, la especialidad, la fecha y el acceso al detalle."),
     ]
+    A(P("Las capturas se tomaron del sistema en ejecución, con datos de demostración: un docente con el curso "
+        "«Inteligencia Artificial» (10 módulos, 40 lecciones y 10 exámenes), una alumna que completó el curso y "
+        "obtuvo su certificado, y un postulante a docente."))
     A(caption("tab", "Pantallas del sistema"))
     A(tabla([["Código", "Pantalla", "Ruta", "Rol"]] + [[p[0], p[1], p[2], p[3]] for p in pantallas],
             [900, 3200, 3031, 1800], sz=20))
     A(fuente("Las rutas corresponden al enrutador del frontend (App.jsx)."))
-    for cod, nombre, _, _, desc in pantallas:
+    for cod, nombre, _, _, archivo, desc in pantallas:
         A(caption("fig", f"{cod} – {nombre}"))
-        A(placeholder(f"{cod} – {nombre}"))
+        A(imagen(f"capturas/{archivo}.png", 15.5))
         A(P(desc))
 
     # =====================================================================
@@ -536,8 +553,8 @@ def construir(h):
     A(fuente())
 
     A(h3("API REST"))
-    A(P("El backend expone **171 endpoints** agrupados en 15 controladores más uno de configuración, bajo el prefijo "
-        "`/api/v1`. Todas las respuestas usan JSON y las operaciones protegidas exigen el encabezado "
+    A(P("El backend expone **210 operaciones** según su especificación OpenAPI, agrupadas en controladores por módulo "
+        "bajo el prefijo `/api/v1`. Todas las respuestas usan JSON y las operaciones protegidas exigen el encabezado "
         "`Authorization: Bearer <token>`. La documentación interactiva se genera automáticamente en `/docs`."))
     A(caption("tab", "Controladores de la API y número de endpoints"))
     A(tabla([
@@ -545,16 +562,17 @@ def construir(h):
         ["/auth", "14", "Inicio de sesión, registro, Google, renovación y cierre de sesión, perfil, usuarios"],
         ["/cursos", "37", "Catálogo, CRUD, publicación, inscripción, progreso, bloqueo, calificaciones, solicitudes"],
         ["/examenes", "44", "CRUD, intentos, resultados, revisión, grupos, examen público y sincronizado"],
-        ["/alumnos", "10", "Directorio, búsqueda, carga masiva, por grupo o curso"],
+        ["/alumnos", "11", "Directorio, búsqueda, carga masiva, por grupo o curso"],
         ["/certificados", "6", "Emitir, listar y validar públicamente"],
         ["/foro", "7", "Hilos, respuestas y «me gusta» por curso"],
         ["/pizarra", "9", "Pizarras, sesiones y trazos en vivo"],
-        ["/compartir · /historial", "7 · 4", "Salas «Compartir en clase» e historial de sesiones"],
+        ["/compartir · /historial", "9 · 4", "Salas «Compartir en clase» e historial de sesiones"],
         ["/materiales · /carpeta-docente", "6 · 4", "Materiales y carpeta personal del docente"],
         ["/solicitudes-docente", "9", "Postulación a docente y aprobación del administrador"],
-        ["Otros", "—", "Integraciones, estadísticas de acceso, configuración pública y medios"],
+        ["/biblioteca · /webauthn · /cupones", "14 · 7 · 6", "Biblioteca de recursos, llaves de acceso y cupones"],
+        ["Otros", "—", "Integraciones, estadísticas de acceso, configuración pública, medios y salud del servicio"],
     ], [2600, 1200, 5131], sz=20))
-    A(fuente("Elaborado a partir del manual técnico del sistema (docs/manual-sistema.md)."))
+    A(fuente("Conteo obtenido de la especificación OpenAPI del backend (/api/v1/openapi.json)."))
 
     A(h3("Seguridad"))
     A(caption("tab", "Medidas de seguridad implementadas"))
@@ -877,12 +895,12 @@ def construir(h):
     A(placeholder("foto de Jesús Martín Marroquín Torres"))
 
     A(h3("Anexo B. Pantallas de ejecución"))
-    A(P("Capturas del sistema en funcionamiento: ejecución de las pruebas automáticas y documentación "
-        "interactiva de la API."))
-    A(caption("fig", "Ejecución de las pruebas automáticas del backend"))
-    A(placeholder("ejecución de las pruebas automáticas (pytest)"))
-    A(caption("fig", "Documentación interactiva de la API"))
-    A(placeholder("documentación interactiva de la API (/docs)"))
+    A(P("Evidencias del sistema en funcionamiento: la ejecución de la suite de pruebas automáticas y la "
+        "especificación OpenAPI que FastAPI genera a partir del código."))
+    A(caption("fig", "Ejecución de las pruebas automáticas del backend: 521 aprobadas"))
+    A(imagen("capturas/B1_pruebas.png", 15))
+    A(caption("fig", "Especificación OpenAPI de la API (210 operaciones)"))
+    A(imagen("capturas/B2_api_docs.png", 15.5))
 
     A(h3("Anexo C. Diagramas"))
     A(P("Los diagramas del informe (AS IS/TO BE en la sección 1.3, flujo del examen en la 2.1, arquitectura y "

@@ -26,6 +26,13 @@ ANCHO_TEXTO = 8931  # dxa: 11906 - 1701 - 1274
 FONT = "Times New Roman"
 BULLET_NUM = 900
 
+# Paleta de la aplicación (Tailwind primary / teal, front/tailwind.config.js)
+C_OSCURO = "115E59"    # primary-800: títulos de sección
+C_MEDIO = "0F766E"     # primary-700: subtítulos y encabezados de tabla
+C_PRIMARIO = "0D9488"  # primary-600: títulos de tercer nivel y etiquetas
+C_CLARO = "5EEAD4"     # primary-300: líneas y bordes
+C_FONDO = "F0FDFA"     # primary-50: filas alternas y bloques de código
+
 # ---------------------------------------------------------------- helpers XML
 
 def run(text, b=False, i=False, sz=24, font=FONT, color=None, hl=None, mono=False):
@@ -85,14 +92,16 @@ def bullet(text, nivel=0):
 
 def h1(text):
     rpr = (f'<w:rFonts w:ascii="{FONT}" w:hAnsi="{FONT}" w:cs="{FONT}"/>'
-           '<w:b/><w:bCs/><w:sz w:val="24"/><w:szCs w:val="24"/>')
-    return (f'<w:p><w:pPr><w:pStyle w:val="Heading1"/><w:pageBreakBefore/><w:rPr>{rpr}</w:rPr></w:pPr>'
+           f'<w:b/><w:bCs/><w:color w:val="{C_OSCURO}"/><w:sz w:val="30"/><w:szCs w:val="30"/>')
+    borde = f'<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="4" w:color="{C_CLARO}"/></w:pBdr>'
+    return (f'<w:p><w:pPr><w:pStyle w:val="Heading1"/><w:pageBreakBefore/>{borde}'
+            f'<w:spacing w:before="120" w:after="240"/><w:rPr>{rpr}</w:rPr></w:pPr>'
             f'<w:r><w:rPr>{rpr}</w:rPr><w:t xml:space="preserve">{escape(text)}</w:t></w:r></w:p>')
 
 
 def h2(text):
     rpr = (f'<w:rFonts w:ascii="{FONT}" w:hAnsi="{FONT}" w:cs="{FONT}"/>'
-           '<w:b/><w:bCs/><w:caps w:val="0"/><w:sz w:val="24"/><w:szCs w:val="24"/>')
+           f'<w:b/><w:bCs/><w:caps w:val="0"/><w:color w:val="{C_MEDIO}"/><w:sz w:val="26"/><w:szCs w:val="26"/>')
     return (f'<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:spacing w:before="240" w:after="120"/>'
             f'<w:ind w:left="284"/><w:rPr>{rpr}</w:rPr></w:pPr>'
             f'<w:r><w:rPr>{rpr}</w:rPr><w:t xml:space="preserve">{escape(text)}</w:t></w:r></w:p>')
@@ -100,7 +109,7 @@ def h2(text):
 
 def h3(text):
     rpr = (f'<w:rFonts w:ascii="{FONT}" w:hAnsi="{FONT}" w:cs="{FONT}"/>'
-           '<w:b/><w:bCs/><w:i/><w:smallCaps w:val="0"/><w:sz w:val="24"/><w:szCs w:val="24"/>')
+           f'<w:b/><w:bCs/><w:smallCaps w:val="0"/><w:color w:val="{C_PRIMARIO}"/><w:sz w:val="24"/><w:szCs w:val="24"/>')
     return (f'<w:p><w:pPr><w:pStyle w:val="Heading3"/><w:spacing w:before="200" w:after="80"/>'
             f'<w:ind w:left="567"/><w:rPr>{rpr}</w:rPr></w:pPr>'
             f'<w:r><w:rPr>{rpr}</w:rPr><w:t xml:space="preserve">{escape(text)}</w:t></w:r></w:p>')
@@ -119,11 +128,11 @@ def caption(kind, text):
     n = CONT[kind]
     label = "Figura" if kind == "fig" else "Tabla"
     LEYENDAS[kind].append(f"{label} {n}. {text}")
-    seq = (f'<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">{label} </w:t></w:r>'
+    seq = (f'<w:r><w:rPr><w:b/><w:color w:val="{C_MEDIO}"/></w:rPr><w:t xml:space="preserve">{label} </w:t></w:r>'
            f'<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
            f'<w:r><w:instrText xml:space="preserve"> SEQ {label} \\* ARABIC </w:instrText></w:r>'
            f'<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
-           f'<w:r><w:rPr><w:b/><w:noProof/></w:rPr><w:t>{n}</w:t></w:r>'
+           f'<w:r><w:rPr><w:b/><w:noProof/><w:color w:val="{C_MEDIO}"/></w:rPr><w:t>{n}</w:t></w:r>'
            f'<w:r><w:fldChar w:fldCharType="end"/></w:r>')
     seq = seq.replace("<w:rPr><w:b/>", f'<w:rPr><w:rFonts w:ascii="{FONT}" w:hAnsi="{FONT}" w:cs="{FONT}"/><w:b/>')
     titulo = '<w:r><w:br/></w:r>' + run(text, i=True, sz=24)
@@ -140,7 +149,7 @@ def indice_leyendas():
     for kind, titulo, label in (("fig", "ÍNDICE DE FIGURAS", "Figura"), ("tab", "ÍNDICE DE TABLAS", "Tabla")):
         brk = "<w:pageBreakBefore/>" if kind == "fig" else ""
         out.append(f'<w:p><w:pPr>{brk}<w:spacing w:before="240" w:after="240"/><w:jc w:val="center"/></w:pPr>'
-                   + run(titulo, b=True, sz=24) + "</w:p>")
+                   + run(titulo, b=True, sz=28, color=C_OSCURO) + "</w:p>")
         entradas = LEYENDAS[kind]
         for k, texto in enumerate(entradas):
             pre = ""
@@ -164,7 +173,7 @@ def celda(content_xml, w, fill=None, vmerge=None):
 
 def tabla(filas, anchos, header=True, sz=20):
     assert abs(sum(anchos) - ANCHO_TEXTO) < 5, sum(anchos)
-    borde = '<w:{0} w:val="single" w:sz="4" w:space="0" w:color="7F7F7F"/>'
+    borde = '<w:{0} w:val="single" w:sz="4" w:space="0" w:color="99F6E4"/>'
     bordes = "".join(borde.format(x) for x in ["top", "left", "bottom", "right", "insideH", "insideV"])
     grid = "".join(f'<w:gridCol w:w="{w}"/>' for w in anchos)
     xml = (f'<w:tbl><w:tblPr><w:tblW w:w="{ANCHO_TEXTO}" w:type="dxa"/><w:jc w:val="center"/>'
@@ -183,7 +192,7 @@ def tabla(filas, anchos, header=True, sz=20):
                 else:
                     c = rich(linea, sz=sz)
                 parrafos.append(para(c, jc="center" if es_h else "left", after=0, line=240))
-            xml += celda("".join(parrafos), w, fill="1F3864" if es_h else ("F2F2F2" if k % 2 == 0 else None))
+            xml += celda("".join(parrafos), w, fill=C_MEDIO if es_h else (C_FONDO if k % 2 == 0 else None))
         xml += "</w:tr>"
     xml += "</w:tbl>"
     return xml + para("", after=60, line=240)
@@ -194,13 +203,13 @@ def codigo(texto, titulo=None):
     ps = []
     for ln in lineas:
         ps.append(para(run(ln if ln else " ", font="Consolas", sz=16), jc="left", after=0, line=240))
-    borde = '<w:{0} w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/>'
+    borde = '<w:{0} w:val="single" w:sz="6" w:space="0" w:color="' + C_CLARO + '"/>'
     bordes = "".join(borde.format(x) for x in ["top", "left", "bottom", "right"])
     xml = (f'<w:tbl><w:tblPr><w:tblW w:w="{ANCHO_TEXTO}" w:type="dxa"/><w:tblBorders>{bordes}</w:tblBorders>'
            f'<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="120" w:type="dxa"/>'
            f'<w:bottom w:w="80" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr>'
            f'<w:tblGrid><w:gridCol w:w="{ANCHO_TEXTO}"/></w:tblGrid><w:tr>'
-           + celda("".join(ps), ANCHO_TEXTO, fill="F5F7FA") + "</w:tr></w:tbl>")
+           + celda("".join(ps), ANCHO_TEXTO, fill=C_FONDO) + "</w:tr></w:tbl>")
     pre = para(run(titulo, b=True, sz=20), jc="left", after=40, line=240, keep=True) if titulo else ""
     return pre + xml + para("", after=60, line=240)
 
@@ -225,7 +234,7 @@ def png_size(path):
 
 
 def imagen(nombre, ancho_cm=15.5):
-    path = os.path.join(DIAG, nombre)
+    path = os.path.join(BASE, nombre) if "/" in nombre else os.path.join(DIAG, nombre)
     w, h = png_size(path)
     cx = int(ancho_cm * 360000)
     cy = int(cx * h / w)
@@ -375,9 +384,10 @@ def construir():
         rels = f.read()
     nuevas = ""
     for rid, nombre in IMAGENES:
-        destino = f"inf_{nombre}"
+        destino = "inf_" + os.path.basename(nombre)
         if not os.path.exists(os.path.join(media, destino)):
-            shutil.copy(os.path.join(DIAG, nombre), os.path.join(media, destino))
+            origen = os.path.join(BASE, nombre) if "/" in nombre else os.path.join(DIAG, nombre)
+            shutil.copy(origen, os.path.join(media, destino))
         nuevas += (f'<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
                    f'relationships/image" Target="media/{destino}"/>')
     rels = rels.replace("</Relationships>", nuevas + "</Relationships>")
